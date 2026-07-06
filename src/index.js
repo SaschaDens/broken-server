@@ -1,16 +1,29 @@
 import { createApp } from './app.js';
 import { parseBlackholeDomains, startDnsBlackhole } from './dns-blackhole.js';
+import config from '../config.js';
 
-const host = process.env.HOST || '127.0.0.1';
-const port = Number(process.env.PORT || 3000);
-const dnsHost = process.env.DNS_HOST || '127.0.0.1';
-const dnsPort = Number(process.env.DNS_PORT || 15353);
-const dnsBlackholeEnabled = process.env.ENABLE_DNS_BLACKHOLE === 'true';
-const dnsBlackholeDomains = parseBlackholeDomains(process.env.DNS_BLACKHOLE_DOMAINS);
-const dnsUpstreamHost = process.env.DNS_UPSTREAM_HOST || '1.1.1.1';
-const dnsUpstreamPort = Number(process.env.DNS_UPSTREAM_PORT || 53);
-const dnsUpstreamTimeoutMs = Number(process.env.DNS_UPSTREAM_TIMEOUT_MS || 5000);
-const dnsMaxTtlSeconds = Number(process.env.DNS_MAX_TTL_SECONDS || 60);
+function parseDomainConfig(value) {
+  if (Array.isArray(value)) {
+    return value.flatMap((domain) => parseBlackholeDomains(domain));
+  }
+
+  return parseBlackholeDomains(value);
+}
+
+const httpConfig = config.http ?? {};
+const dnsConfig = config.dnsBlackhole ?? {};
+const upstreamConfig = dnsConfig.upstream ?? {};
+
+const host = httpConfig.host ?? '127.0.0.1';
+const port = Number(httpConfig.port ?? 3000);
+const dnsHost = dnsConfig.host ?? '127.0.0.1';
+const dnsPort = Number(dnsConfig.port ?? 15353);
+const dnsBlackholeEnabled = dnsConfig.enabled === true;
+const dnsBlackholeDomains = parseDomainConfig(dnsConfig.blackholeDomains);
+const dnsUpstreamHost = upstreamConfig.host ?? '1.1.1.1';
+const dnsUpstreamPort = Number(upstreamConfig.port ?? 53);
+const dnsUpstreamTimeoutMs = Number(upstreamConfig.timeoutMs ?? 5000);
+const dnsMaxTtlSeconds = Number(dnsConfig.maxTtlSeconds ?? 60);
 
 const app = createApp({
   logger: true,

@@ -20,25 +20,48 @@ npm start
 
 The HTTP server listens on `http://127.0.0.1:3000` by default.
 
-Configuration:
+Configuration lives in `config.js`:
 
-| Env var | Default | Description |
+| Config property | Default | Description |
 | --- | --- | --- |
-| `HOST` | `127.0.0.1` | HTTP bind address |
-| `PORT` | `3000` | HTTP port |
-| `ENABLE_DNS_BLACKHOLE` | `false` | Set to `true` to start the selective DNS listener |
-| `DNS_HOST` | `127.0.0.1` | DNS listener bind address |
-| `DNS_PORT` | `15353` | DNS listener UDP port |
-| `DNS_BLACKHOLE_DOMAINS` | empty | Comma-separated domains to blackhole, including subdomains |
-| `DNS_UPSTREAM_HOST` | `1.1.1.1` | Upstream DNS server for pass-through queries |
-| `DNS_UPSTREAM_PORT` | `53` | Upstream DNS server port |
-| `DNS_UPSTREAM_TIMEOUT_MS` | `5000` | Upstream response timeout |
-| `DNS_MAX_TTL_SECONDS` | `60` | Maximum TTL returned for pass-through DNS records |
+| `http.host` | `127.0.0.1` | HTTP bind address |
+| `http.port` | `3000` | HTTP port |
+| `dnsBlackhole.enabled` | `false` | Set to `true` to start the selective DNS listener |
+| `dnsBlackhole.host` | `127.0.0.1` | DNS listener bind address |
+| `dnsBlackhole.port` | `15353` | DNS listener UDP port |
+| `dnsBlackhole.blackholeDomains` | `[]` | Domains to blackhole, including subdomains |
+| `dnsBlackhole.upstream.host` | `1.1.1.1` | Upstream DNS server for pass-through queries |
+| `dnsBlackhole.upstream.port` | `53` | Upstream DNS server port |
+| `dnsBlackhole.upstream.timeoutMs` | `5000` | Upstream response timeout |
+| `dnsBlackhole.maxTtlSeconds` | `60` | Maximum TTL returned for pass-through DNS records |
 
-Run with selective DNS blackhole enabled:
+To run with selective DNS blackhole enabled, edit `config.js`:
+
+```js
+export default {
+  http: {
+    host: '127.0.0.1',
+    port: 3000
+  },
+  dnsBlackhole: {
+    enabled: true,
+    host: '127.0.0.1',
+    port: 15353,
+    blackholeDomains: ['blocked.example', 'timeout.test'],
+    upstream: {
+      host: '1.1.1.1',
+      port: 53,
+      timeoutMs: 5000
+    },
+    maxTtlSeconds: 60
+  }
+};
+```
+
+Then start the server:
 
 ```sh
-DNS_BLACKHOLE_DOMAINS=blocked.example,timeout.test ENABLE_DNS_BLACKHOLE=true npm start
+npm start
 ```
 
 ## HTTP Scenarios
@@ -123,7 +146,9 @@ curl -i -L --max-redirs 3 http://127.0.0.1:3000/redirect-loop
 Selective DNS timeout:
 
 ```sh
-DNS_BLACKHOLE_DOMAINS=blocked.example ENABLE_DNS_BLACKHOLE=true npm start
+# In config.js, set dnsBlackhole.enabled to true and add 'blocked.example'
+# to dnsBlackhole.blackholeDomains, then run:
+npm start
 dig @127.0.0.1 -p 15353 blocked.example +time=2 +tries=1
 ```
 
@@ -133,25 +158,34 @@ Pass-through DNS query:
 dig @127.0.0.1 -p 15353 example.com +time=2 +tries=1
 ```
 
-Domain matches include subdomains. For example, `DNS_BLACKHOLE_DOMAINS=example.test` blackholes both `example.test` and `api.example.test`, while unrelated domains are forwarded to the configured upstream resolver.
+Domain matches include subdomains. For example, `blackholeDomains: ['example.test']` blackholes both `example.test` and `api.example.test`, while unrelated domains are forwarded to the configured upstream resolver.
 
-Pass-through DNS responses have their record TTLs capped to `60` seconds by default, so test clients do not keep successful DNS results cached for long. Override this with `DNS_MAX_TTL_SECONDS` if needed:
+Pass-through DNS responses have their record TTLs capped to `60` seconds by default, so test clients do not keep successful DNS results cached for long. Override this with `dnsBlackhole.maxTtlSeconds` in `config.js` if needed:
 
-```sh
-DNS_MAX_TTL_SECONDS=10 DNS_BLACKHOLE_DOMAINS=blocked.example ENABLE_DNS_BLACKHOLE=true npm start
+```js
+dnsBlackhole: {
+  enabled: true,
+  blackholeDomains: ['blocked.example'],
+  maxTtlSeconds: 10
+}
 ```
 
 To let other devices on your network use the DNS listener, bind to all interfaces and point the client at your machine's LAN IP:
 
 ```sh
-DNS_HOST=0.0.0.0 DNS_BLACKHOLE_DOMAINS=blocked.example ENABLE_DNS_BLACKHOLE=true npm start
+# In config.js, set dnsBlackhole.host to '0.0.0.0', enable DNS blackhole,
+# and add 'blocked.example' to dnsBlackhole.blackholeDomains.
+npm start
 dig @YOUR_LAN_IP -p 15353 blocked.example +time=2 +tries=1
 ```
 
 For actual client testing where the app or device only accepts a DNS server IP and cannot configure a custom DNS port, run the DNS listener on port `53`:
 
 ```sh
-sudo DNS_BLACKHOLE_DOMAINS=saschadens.be DNS_HOST=0.0.0.0 DNS_PORT=53 ENABLE_DNS_BLACKHOLE=true npm start
+# In config.js, set dnsBlackhole.host to '0.0.0.0',
+# dnsBlackhole.port to 53, enable DNS blackhole,
+# and add 'saschadens.be' to dnsBlackhole.blackholeDomains.
+sudo npm start
 ```
 
 Then configure the client device's DNS server to your machine's LAN IP. Queries for `saschadens.be` and its subdomains will time out, while other domains will pass through to the configured upstream resolver.
