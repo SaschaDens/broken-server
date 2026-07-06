@@ -306,7 +306,9 @@ function forwardDnsQuery({
   const upstreamSocket = dgram.createSocket('udp4');
   const timeout = setTimeout(() => {
     logger.warn?.(
-      `dns upstream timeout after ${upstreamTimeoutMs}ms for ${remote.address}:${remote.port}`
+      `dns upstream timeout after ${upstreamTimeoutMs}ms for ${
+        questionName || 'unknown'
+      } from ${remote.address}:${remote.port}`
     );
     upstreamSocket.close();
   }, upstreamTimeoutMs);
